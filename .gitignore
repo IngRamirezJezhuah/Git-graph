@@ -1,0 +1,5 @@
+/target/
+dits/ 
+.env 
+*.swp
+.Ds_Store
