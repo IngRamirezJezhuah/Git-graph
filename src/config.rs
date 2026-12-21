@@ -1,17 +1,17 @@
-use clap::{Parser, Subcommand}:
-use std::path::PathBuff;
+use clap::{Parser, Subcommand};
+use std::path::PathBuf;
 
-#[derive(parser, Debug)]
+#[derive(Parser, Debug)]
 #[command(name = "git-graph", version, about = "Perfil, tabla de commit y grafos de Github")]
 pub struct Cli {
-    #[command(Subcommand)]
+    #[command(subcommand)]
     pub command: Command,
 }
 
 #[derive(Subcommand, Debug)]
 pub enum Command{
     Generate {
-        #[arg(long, env = "GITHUB_TOKEN"]
+        #[arg(long, env = "GITHUB_TOKEN")]
         token: Option<String>,
 
         //Usuario
@@ -19,12 +19,12 @@ pub enum Command{
         user: Option<String>,
 
         // RUtas locales 
-        #[arg(long = "local-repo"]
-        local_repos: Vec<PathBuff>,
+        #[arg(long = "local-repo")]
+        local_repos: Vec<PathBuf>,
 
         // Directorio en el que se guarda el Json y el svg 
         #[arg(long, default_value = "./dist")]
-        out: PathBuff,
+        out: PathBuf,
 
         // Excluye los repos privados
         #[arg(long, default_value_t = false)]
@@ -37,11 +37,11 @@ pub enum Command{
 
     // Abre la vista en la terminal 
     Tui {
-        #[arg(long, env = "GITHUB_TOKEN"]
+        #[arg(long, env = "GITHUB_TOKEN")]
         token: Option<String>,
 
         // Rutas locales 
-        #[arg(long = "localrepo")]
-        local_repos: Vec<PathBuff>
+        #[arg(long = "local-repo")]
+        local_repos: Vec<PathBuf>
     },
 }
