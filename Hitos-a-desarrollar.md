@@ -12,7 +12,16 @@
 - Hito 4 (TUI + GitHub Actions): 
     Crear src/tui/mod.rs, state.rs, ui.rs, completar action.yml y .github/workflows/stats.yml. Resultado: interfaz interactiva en terminal y pipeline listo para forks con publicación en rama generated.
 
-- [] 1 
+| Hitos para desarrollar | en que se enfoca |
+| ---------------------- | ---------------- |
+| Hito 1                 | Elaborar el esqueleto compatiblew con rust ( archivos del contenido ) |
+| Hito 2                 | Crear las componentes del tamborcito, la api en rus, el lectore de repos locales, el que lee los comits y el archivo de expoortacion |
+| Hito 3                 | Crear el archivo del tamborcito de mod.rs, el svg , el mapa de hotkeys, la actividad y la tabla |
+| Hito 4                 | Crear 
+
+
+- [x] 1 
 - [] 2 
 - [] 3 
 - [] 4 
+
