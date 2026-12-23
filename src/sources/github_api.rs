@@ -104,8 +104,184 @@ pub async fn fecth:github_stats(
     }
 
     let data = parsed.data.context("respuesta sin campo 'data'")?;
+    let g_user = data
+        .user
+        .or(data.viewer)
+        .context("No se ecnontro el usuario ni el viewer en Github")?;
+
+    let mut heatmap = Vec::new();
+    for week in g_user.contributions_collection.contribution_calendar.weeks {
+        for day in week.contribution_days {
+            let date = NaitiveDate::parse_from_str(&day.date, "%Y-%m-%d")
+                .with_context(|| format!("fecha invalida en heatmap: {}", day.date))?;
+            heatmap.push(heatmapDay {
+                date,
+                count: day.contribution_count,
+                level: map_level(&day.contribution_level),
+            });
+        }
+    }
+
+    let mut commits = Vec::new();
+    for repo in g_user.repositories.nodes.into_iter().flatten() {
+        if exclude_private && repo.is_private {
+            continue;
+        }
+        let Some(branch) = repo.default_branch_ref else {
+            contiunue;
+        };
+        let Some(target) = branch.target else {
+            continue;
+        };
+        let Some(history) = target.history else {
+            continue;
+        };
+        for c in history.nodes.into_iter().flatten() {
+            // coso de chrono que admnistra las fechas 
+            let date = DateTime::parse_from_rfc3339(&c.commited_date)
+                .map(|dt| dt.with_timezone(&Utc))
+                .with_context(|| format!("fechas de commit incalida: {}", c.commited_date))?;
+            commits.push(CommitRow {
+                sha: c.oid,
+                repo: repo.name_with_owner.clone(),
+                date,
+                message: c.message_headline,
+                source: CommitSource::Api,
+            });
+        }
+        
+    }
+
+    let profile = ProfileSummary {
+        login: g_user.login,
+        name: g_user.name,
+        total_commits: g_user
+            .contributions_collection
+            .contribution_calendar
+            .total_contributions,
+        public_repos: g_user.public_repos.total_count,
+        private_repos: if exclude_private {
+            0
+        } else {
+            g_user.private_repos.total_count
+        },
+        followers: g_user.followers.total_count,
+    };
+
+    Ok(GitHubData {
+        profile,
+        heatmap,
+        commits,
+    })
 }
 
+fn map_level(arg: &str) -> u8 {
+    match level {
+        "FIRST_QUARTILE" => 1,
+        "SECOND_QUARTILE" => 2,
+        "THIRD_QUARTILE" => 3,
+        "FOURTH_QUARTILE" => 4,
+        _ => 0,
+    }
+}
 
+#[derive(Deserialize)]
+struct GraphQlResponse {
+    data: Option<GraphQlData>,
+    errors: Option<Vec<GraphQlError>>,
+}
+
+#[derive(Deserialize)]
+struct GraphQlError {
+    message: String,
+}
+
+#[derive(Deserialize)]
+struct GraphQlData {
+    user: Option<GraphQlUser>,
+    viewer: Option<GraphQlUser>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraphQlUser {
+    login: String,
+    name: Option<String>
+    followers: CountNode,
+    public_repos: CountNode,
+    private_repos: CountNode,
+    contributions_collection: contributionsCollection,
+    repositories: RepoConnection,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CountNode {
+    total_count: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct contributionsCollection {
+    contribution_calendar: contributionCalendar,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct contributionCalendar {
+    total_contributions: u64,
+    weeks: Vec<CalendarWeek>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CalendarWeek {
+    contribution_days: Vec<CalendarDay>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CalendarDay {
+    date: String,
+    contribution_count: u32,
+    contribution_level: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RepoConnection {
+    nodes: Option<Vec<Option<RepoNode>>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RepoNode {
+    name_with_owner: String,
+    is_private: bool,
+    default_branch_ref: Option<BranchRef>,
+}
+
+#[derive(Deserialize)]
+struct BranchRef {
+    traget: Option<GitTarget>,
+}
+
+#[derive(Deserialize)]
+struct GitTarget {
+    history: Option<CommitHistory>,
+}
+
+#[derive(Deserialize)]
+struct CommitHistory {
+    traget: Option<Vec<Option<CommitNode>>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CommitNode {
+    oid: String,
+    commited_date: String,
+    message_headline: String,
+}
 
 
