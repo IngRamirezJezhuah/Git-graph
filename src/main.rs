@@ -10,7 +10,7 @@ use config::{Cli, Command};
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let _ = dotenvy::dotenvy();
+    let _ = dotenvy::dotenv();
     let cli = Cli::parse();
 
     match cli.command {

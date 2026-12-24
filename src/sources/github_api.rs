@@ -46,7 +46,7 @@ const USER_FIELDS: &str = r#"
                       history(first: 10){
                           nodes {
                             oid 
-                            CommittedDate
+                            committedDate
                             messageHeadline
                          }
                       }
