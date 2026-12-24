@@ -17,7 +17,7 @@
 | Hito 1                 | Elaborar el esqueleto compatiblew con rust ( archivos del contenido ) |
 | Hito 2                 | Crear las componentes del tamborcito, la api en rus, el lectore de repos locales, el que lee los comits y el archivo de expoortacion |
 | Hito 3                 | Crear el archivo del tamborcito de mod.rs, el svg , el mapa de hotkeys, la actividad y la tabla |
-| Hito 4                 | Crear 
+| Hito 4                 | Crear la tui finalo junto a la app en actions |
 
 
 - [x] 1 
