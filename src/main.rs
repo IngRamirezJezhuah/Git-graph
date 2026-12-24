@@ -1,7 +1,10 @@
 mod config;
 mod model;
+mod export;
+mod merge;
+mod sources;
 
-use anyhow::Result;
+use anyhow::{ Context, Result};
 use clap::Parser;
 use config::{Cli, Command};
 
@@ -18,22 +21,39 @@ async fn main() -> Result<()> {
             exclude_private,
             ci,
         } => {
-            println!(
-                "Generate listo -> out={:?}, ci={}, exclude_private={}, repos_locales={}, user={:?}, token_presente={}",
-                out,
-                ci,
+            let token = token.context(
+                "falta token de github, pasa token <PAT> o define la variable GITHUB_TOKEN",
+            )?;
+
+            let gh = sources::github_api::fetch_github_stats(
+                &token,
+                user.as_deref(),
                 exclude_private,
-                local_repos.len(),
-                user,
-                token.is_some()
+            )
+                .await?;
+            let local_commits = if !ci && local_repos.is_empty() {
+                sources::local_git::read_local_commits(&local_repos)?
+            }else {
+                Vec::new()
+            };
+
+            let payload = merge::build_playload(gh.profile, gh.heatmap, gh.commits, local_commits);
+            export::json::write_stats_json(&payload, &out)?;
+
+            println!(
+                "stats.json generado en {:?} -> usuario?{}, contribuciones={}, commits={}",
+                out.join("stats.json"),
+                payload.profile.login,
+                payload.profile.total_commits,
+                payload.commits.len()
                 );
         }
         Command::Tui {token, local_repos } => {
-            println!(
+             println!(
                 "TUI Lista -> repos_locales={}, token_presente={}",
                 local_repos.len(),
                 token.is_some()
-                );
+                ); 
         }
     }
     Ok(())
