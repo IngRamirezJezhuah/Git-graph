@@ -1,5 +1,5 @@
 /target/
-dits/ 
-.env 
+dist/
+.env
 *.swp
-.Ds_Store
+.DS_Store
