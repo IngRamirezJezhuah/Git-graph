@@ -7,6 +7,7 @@
 use crate::model::{CommitRow, CommitSource, HeatmapDay, ProfileSummary};
 use anyhow::{Context, Result, bail};
 use chrono::{DateTime,NaiveDate, Utc};
+use reqwest::Client;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -21,8 +22,8 @@ const USER_FIELDS: &str = r#"
     login
     name 
     followers { totalCount }
-    publicRepos: repositories(privacy: PUBLIC, ownerAffilations: OWNER) { totalCount }
-    privateRepos: repositories(privacy: PRIVATE, ownerAffilations: OWNER) { totalCount }
+    publicRepos: repositories(privacy: PUBLIC, ownerAffiliations: OWNER) { totalCount }
+    privateRepos: repositories(privacy: PRIVATE, ownerAffiliations: OWNER) { totalCount }
     contributionsCollection {
         contributionCalendar {
          totalContributions
@@ -35,17 +36,17 @@ const USER_FIELDS: &str = r#"
             }
         }
     }
-    repositories(firts:20, orderBy: { field: PUSHED_AT, direction: DESC }, ownerAffilations: OWNER) {
+    repositories(first:20, orderBy: { field: PUSHED_AT, direction: DESC }, ownerAffiliations: OWNER) {
         nodes {
-            namewithOwner
+            nameWithOwner 
             isPrivate
             defaultBranchRef {
                 target {
                   ... on Commit {
-                      history(firts: 10){
+                      history(first: 10){
                           nodes {
                             oid 
-                            commitedDate
+                            CommittedDate
                             messageHeadline
                          }
                       }
@@ -56,19 +57,19 @@ const USER_FIELDS: &str = r#"
     }
 "#;
 
-pub async fn fecth:github_stats( 
+pub async fn fetch_github_stats( 
     token: &str,
-    user: Vec<&str>,
+    user: Option<&str>,
     exclude_private: bool,
     ) -> Result<GitHubData>  {
-    let client = Client:builder()
+    let client = Client::builder()
         .user_agent("git-graph/0.1")
         .build()
         .context("no se pudo contruir el cliente http")?;
 
     let body  =match user {
         Some(login) => {
-            let query = format!("query($login; String!) {{ user(login: $login) {{ {USER_FIELDS} }} }}");
+            let query = format!("query($login: String!) {{ user(login: $login) {{ {USER_FIELDS} }} }}");
             json!({ "query": query, "variables": {"login": login } })
         }
         None => {
@@ -88,7 +89,7 @@ pub async fn fecth:github_stats(
     if !resp.status().is_success() {
         let status = resp.status();
         let text = resp.text().await.unwrap_or_default();
-        bail!("gitHub API respondio {status}: text");
+        bail!("GitHub API respondio {status}: {text}");
     }
 
     let parsed: GraphQlResponse = resp 
@@ -100,7 +101,7 @@ pub async fn fecth:github_stats(
         && !errors.is_empty()
     {
         let msgs: Vec<String> = errors.into_iter().map(|e| e.message).collect();
-        bail!("Errores GraphQl de GitHub: {}", msg.join("; "));
+        bail!("Errores GraphQl de GitHub: {}", msgs.join("; "));
     }
 
     let data = parsed.data.context("respuesta sin campo 'data'")?;
@@ -112,9 +113,9 @@ pub async fn fecth:github_stats(
     let mut heatmap = Vec::new();
     for week in g_user.contributions_collection.contribution_calendar.weeks {
         for day in week.contribution_days {
-            let date = NaitiveDate::parse_from_str(&day.date, "%Y-%m-%d")
+            let date = NaiveDate::parse_from_str(&day.date, "%Y-%m-%d")
                 .with_context(|| format!("fecha invalida en heatmap: {}", day.date))?;
-            heatmap.push(heatmapDay {
+            heatmap.push(HeatmapDay {
                 date,
                 count: day.contribution_count,
                 level: map_level(&day.contribution_level),
@@ -123,12 +124,12 @@ pub async fn fecth:github_stats(
     }
 
     let mut commits = Vec::new();
-    for repo in g_user.repositories.nodes.into_iter().flatten() {
+    for repo in g_user.repositories.nodes.into_iter().flatten().flatten() {
         if exclude_private && repo.is_private {
             continue;
         }
         let Some(branch) = repo.default_branch_ref else {
-            contiunue;
+            continue;
         };
         let Some(target) = branch.target else {
             continue;
@@ -136,11 +137,11 @@ pub async fn fecth:github_stats(
         let Some(history) = target.history else {
             continue;
         };
-        for c in history.nodes.into_iter().flatten() {
+        for c in history.nodes.into_iter().flatten().flatten() {
             // coso de chrono que admnistra las fechas 
-            let date = DateTime::parse_from_rfc3339(&c.commited_date)
+            let date = DateTime::parse_from_rfc3339(&c.committed_date)
                 .map(|dt| dt.with_timezone(&Utc))
-                .with_context(|| format!("fechas de commit incalida: {}", c.commited_date))?;
+                .with_context(|| format!("fechas de commit invalida: {}", c.committed_date))?;
             commits.push(CommitRow {
                 sha: c.oid,
                 repo: repo.name_with_owner.clone(),
@@ -175,7 +176,7 @@ pub async fn fecth:github_stats(
     })
 }
 
-fn map_level(arg: &str) -> u8 {
+fn map_level(level: &str) -> u8 {
     match level {
         "FIRST_QUARTILE" => 1,
         "SECOND_QUARTILE" => 2,
@@ -206,11 +207,11 @@ struct GraphQlData {
 #[serde(rename_all = "camelCase")]
 struct GraphQlUser {
     login: String,
-    name: Option<String>
+    name: Option<String>,
     followers: CountNode,
     public_repos: CountNode,
     private_repos: CountNode,
-    contributions_collection: contributionsCollection,
+    contributions_collection: ContributionsCollection,
     repositories: RepoConnection,
 }
 
@@ -222,13 +223,13 @@ struct CountNode {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct contributionsCollection {
-    contribution_calendar: contributionCalendar,
+struct ContributionsCollection {
+    contribution_calendar: ContributionCalendar,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct contributionCalendar {
+struct ContributionCalendar {
     total_contributions: u64,
     weeks: Vec<CalendarWeek>,
 }
@@ -263,7 +264,7 @@ struct RepoNode {
 
 #[derive(Deserialize)]
 struct BranchRef {
-    traget: Option<GitTarget>,
+    target: Option<GitTarget>,
 }
 
 #[derive(Deserialize)]
@@ -273,15 +274,14 @@ struct GitTarget {
 
 #[derive(Deserialize)]
 struct CommitHistory {
-    traget: Option<Vec<Option<CommitNode>>>,
+    nodes: Option<Vec<Option<CommitNode>>>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CommitNode {
     oid: String,
-    commited_date: String,
+    committed_date: String,
     message_headline: String,
 }
-
 

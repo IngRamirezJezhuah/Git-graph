@@ -6,20 +6,20 @@
  * ===================================*/
 
 use crate::model::{
-    ActivitySeries, CommitRow, CommitSource, HeatmapDay, LabeledCount, ProfileSumary, StatsPayload,
+    ActivitySeries, CommitRow, CommitSource, HeatmapDay, LabeledCount, ProfileSummary, StatsPayload,
 };
 
-use chrono::{ DateLike,Timelike, Utc };
+use chrono::{ Datelike,Timelike, Utc };
 
-use std::collectoins::{BTreeMap, HashMap};
+use std::collections::{ BTreeMap, HashMap };
 
-pub fn buidl_payload(
-    profile: ProfileSumary,
+pub fn build_payload(
+    profile: ProfileSummary,
     heatmap: Vec<HeatmapDay>,
     api_commits: Vec<CommitRow>,
-    local_commit: Vec<CommitRow>,
+    local_commits: Vec<CommitRow>,
 ) -> StatsPayload {
-    let mut by_sha: HashMap<String, CommitRow> = HasMap::new();
+    let mut by_sha: HashMap<String, CommitRow> = HashMap::new();
 
     for commit in api_commits {
         by_sha.insert(commit.sha.clone(), commit);
@@ -27,14 +27,14 @@ pub fn buidl_payload(
 
     for mut local in local_commits {
         if let Some(existing) = by_sha.get_mut(&local.sha) {
-            exisiting,.sources = CommitSource::Merged;
+            existing.source = CommitSource::Merged;
         } else {
-            local.source = CommitSource::local:
-                by_sha.intert(local.sha.clone(), local);
+            local.source = CommitSource::Local;
+            by_sha.insert(local.sha.clone(), local);
         }
     }
 
-    Let mut commits: Vec<CommitRow> = by_sha.into_values().collect();
+    let mut commits: Vec<CommitRow> = by_sha.into_values().collect();
     commits.sort_by(|a, b| b.date.cmp(&a.date));
 
     let activity = compute_activity(&heatmap, &commits);
@@ -43,6 +43,7 @@ pub fn buidl_payload(
         schema_version: "1.0".to_string(),
         generated_at: Utc::now(),
         profile,
+        heatmap,
         activity,
         commits,
     }
@@ -53,8 +54,8 @@ fn compute_activity(heatmap: &[HeatmapDay], commits: &[CommitRow]) -> ActivitySe
     let mut weekdays = [0u64; 7];
 
     for day in heatmap {
-        let key = format!("{:04}-{:02}", day.date.month());
-        *months.entry(key).or_inset(0) += u64::from(day.count);
+        let key = format!("{:04}-{:02}", day.date.year(), day.date.month());
+        *months.entry(key).or_insert(0) += u64::from(day.count);
 
         let idx = day.date.weekday().num_days_from_monday() as usize;
         weekdays[idx] += u64::from(day.count);
@@ -72,7 +73,7 @@ fn compute_activity(heatmap: &[HeatmapDay], commits: &[CommitRow]) -> ActivitySe
             .into_iter()
             .map(|(label, count)| LabeledCount { label, count })
             .collect(),
-        by_weekday: weekday_names
+        by_weekday: weekdays_names
             .iter()
             .enumerate()
             .map(|(i, name)| LabeledCount {

@@ -8,17 +8,18 @@
 use crate::model::{CommitRow, CommitSource};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
-use std::path::PatBuff;
-use std::proccess::Command;
+use std::path::PathBuf;
+use std::process::Command;
 
-pub fn read_local_commits(repo_paths: &PathBuf) -> Result<Vec<CommitRow>> {
-    Let mut commits = Vec::new();
+pub fn read_local_commits(repo_paths: &[PathBuf]) -> Result<Vec<CommitRow>> {
+    let mut commits = Vec::new();
 
     for path in repo_paths {
-        .arg("-C")
-        .arg(path)
-        .args(["log", "-n", "50", "--pretty=format:%H%x1f%cI%cI%x1f%s"])
-        .output();
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(path)
+            .args(["log", "-n", "50", "--pretty=format:%H%x1f%cI%x1f%s"])
+            .output();
 
         let Ok(out) = output else {
             eprintln!("Aviso: no se pudo ejecutar git en {:?}", path);
@@ -42,13 +43,13 @@ pub fn read_local_commits(repo_paths: &PathBuf) -> Result<Vec<CommitRow>> {
             if parts.len() < 3 {
                 continue;
             }
-            if let Ok(dt) = DateTime::parese_from_rfc339(parts[1]) {
+            if let Ok(dt) = DateTime::parse_from_rfc3339(parts[1]) {
                 commits.push(CommitRow {
                     sha: parts[0].to_string(),
                     repo: repo_name.clone(),
                     date: dt.with_timezone(&Utc),
                     message: parts[2].to_string(),
-                    source: CommitSource::local,
+                    source: CommitSource::Local,
                 });
             }
         }

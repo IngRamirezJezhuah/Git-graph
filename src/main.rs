@@ -31,17 +31,17 @@ async fn main() -> Result<()> {
                 exclude_private,
             )
                 .await?;
-            let local_commits = if !ci && local_repos.is_empty() {
+            let local_commits = if !ci && !local_repos.is_empty() {
                 sources::local_git::read_local_commits(&local_repos)?
             }else {
                 Vec::new()
             };
 
-            let payload = merge::build_playload(gh.profile, gh.heatmap, gh.commits, local_commits);
+            let payload = merge::build_payload(gh.profile, gh.heatmap, gh.commits, local_commits);
             export::json::write_stats_json(&payload, &out)?;
 
             println!(
-                "stats.json generado en {:?} -> usuario?{}, contribuciones={}, commits={}",
+                "stats.json generado en {:?} -> usuario={}, contribuciones={}, commits={}",
                 out.join("stats.json"),
                 payload.profile.login,
                 payload.profile.total_commits,
