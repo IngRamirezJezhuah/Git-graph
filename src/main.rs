@@ -40,10 +40,11 @@ async fn main() -> Result<()> {
 
             let payload = merge::build_payload(gh.profile, gh.heatmap, gh.commits, local_commits);
             export::json::write_stats_json(&payload, &out)?;
+            export::svg::write_all_svgs(&payload, &out)?;
 
             println!(
-                "stats.json generado en {:?} -> usuario={}, contribuciones={}, commits={}",
-                out.join("stats.json"),
+                "JSON y SVGs generados en {:?} -> usuario={}, contribuciones={}, commits={}",
+                out,
                 payload.profile.login,
                 payload.profile.total_commits,
                 payload.commits.len()

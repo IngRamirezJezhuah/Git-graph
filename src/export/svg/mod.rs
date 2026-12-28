@@ -7,14 +7,14 @@ pub mod activity;
 pub mod heatmap;
 pub mod table;
 
-use create:model::StatsPayload;
+use crate::model::StatsPayload;
 use anyhow::{Context, Result};
 use std::fs;
 use std::path::Path;
 
-pub const SAHRED_STYLE: &str = r#"
+pub const SHARED_STYLE: &str = r#"
     :root {
-        --bg: #fffff;
+        --bg: #ffffff;
         --card: #f6f8fa;
         --border: #d0d7de;
         --text: #1f2328;
@@ -26,7 +26,7 @@ pub const SAHRED_STYLE: &str = r#"
         --l3: #30a14e;
         --l4: #216e39;
     }
-    @media (prefers-color-scheme: datk) {
+    @media (prefers-color-scheme: dark) {
         :root {
             --bg: #0d1117;
             --card: #161b22;
@@ -34,7 +34,7 @@ pub const SAHRED_STYLE: &str = r#"
             --text: #e6edf3;
             --muted: #8b949e;
             --accent: #58a6ff;
-            --l0: #e161b22;
+            --l0: #161b22;
             --l1: #0e4429;
             --l2: #006d32;
             --l3: #26a641;
@@ -42,7 +42,7 @@ pub const SAHRED_STYLE: &str = r#"
         }
     }
     text {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, san-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
         fill: var(--text);
     }
     .muted { fill: var(--muted); font-size: 11px; }
@@ -68,10 +68,10 @@ pub fn escape_xml(input: &str) -> String {
 pub fn truncate_chars(input: &str, max_char: usize) -> String {
     let count = input.chars().count();
     if count <= max_char {
-        impuit.to_sting()
+        input.to_string()
     } else {
-        let mut s: String = input.chars().take(max:cahrs.saturating_sub(1)).collect();
-        s.push('...');
+        let mut s: String = input.chars().take(max_char.saturating_sub(1)).collect();
+        s.push('…');
         s 
     }
 }
